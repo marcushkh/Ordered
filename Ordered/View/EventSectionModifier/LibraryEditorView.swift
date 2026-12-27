@@ -26,6 +26,7 @@ struct CategoryEditor: View {
     @State private var eventToDelete: Event?
     @State private var eventToEdit: Event?
     @State private var deleteError: String?
+    @State private var showSyncOrderConfirmation = false
     @FocusState private var nameTyping: Bool
 
     init(viewModel: ContentViewModel, category: Category? = nil, onSave: @escaping () -> Void = {}) {
@@ -41,6 +42,12 @@ struct CategoryEditor: View {
     var body: some View {
         NavigationStack {
             editorContent
+            .alert("Sync Order?", isPresented: $showSyncOrderConfirmation) {
+                Button("Cancel", role: .cancel) {}
+                Button("Sync Order") { syncOrder() }
+            } message: {
+                Text("Apply this category’s current event order to all saved Orders? This will replace the event order for this category in each Order.")
+            }
             .alert("Delete Event?", isPresented: Binding(
                 get: { eventToDelete != nil },
                 set: { if !$0 { eventToDelete = nil } }
@@ -114,6 +121,11 @@ struct CategoryEditor: View {
 
     @ToolbarContentBuilder
     private var editorToolbar: some ToolbarContent {
+        if category != nil {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Sync Order") { showSyncOrderConfirmation = true }
+            }
+        }
         ToolbarItem(placement: .primaryAction) {
             reorderButton
         }
@@ -296,6 +308,17 @@ struct CategoryEditor: View {
         hasUnsavedChanges = true
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         _ = save()
+    }
+
+    private func syncOrder() {
+        guard let category, save() else { return }
+        var settings = viewModel.quickFinishOrders
+        settings.syncCategoryOrder(
+            groupID: category.objectID.uriRepresentation().absoluteString,
+            eventIDs: selectedEvents.map { $0.objectID.uriRepresentation().absoluteString }
+        )
+        viewModel.quickFinishOrders = settings
+        HapticFeedback.light()
     }
 
     @discardableResult

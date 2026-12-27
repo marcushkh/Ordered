@@ -60,6 +60,9 @@ enum PlanStore {
             occurrence.icon = icon.isEmpty ? "💡" : icon
             occurrence.isOneTime = true
             occurrence.parent = nil
+            occurrence.reminderToken = UUID().uuidString
+            occurrence.reminderPending = "create"
+            occurrence.reminderDueDate = Calendar.current.startOfDay(for: .now)
             occurrence.planOrder = order
             occurrence.duration = -1
             occurrence.aStartTime = nil
@@ -111,7 +114,11 @@ enum PlanStore {
     private static func remove(_ item: PlanItem, in context: NSManagedObjectContext) {
         switch item {
         case .event: item.order = -1
-        case .oneTime: context.delete(item.object)
+        case .oneTime(let occurrence):
+            if occurrence.hasReminderLink {
+                occurrence.reminderPending = "delete"
+                occurrence.planOrder = -1
+            } else { context.delete(item.object) }
         }
     }
 
@@ -135,7 +142,7 @@ enum PlanStore {
     }
 
     /// A failed operation must not alter the visible plan or unrelated unsaved changes.
-    private static func save(in source: NSManagedObjectContext, changes: (NSManagedObjectContext) throws -> Void) throws {
+    static func save(in source: NSManagedObjectContext, changes: (NSManagedObjectContext) throws -> Void) throws {
         let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
         context.persistentStoreCoordinator = source.persistentStoreCoordinator
         do {

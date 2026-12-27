@@ -70,7 +70,10 @@
 		A11320260000000000000003 /* Ordered/Resources/party-popper.json in Resources */ = {isa = PBXBuildFile; fileRef = A11320260000000000000004 /* Ordered/Resources/party-popper.json */; };
 		A11320260000000000000005 /* Lottie in Frameworks */ = {isa = PBXBuildFile; productRef = A11320260000000000000006 /* Lottie */; };
 		A11520260000000000000001 /* CompletionSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11520260000000000000002 /* CompletionSnapshotStore.swift */; };
+		A12520260000000000000003 /* Ordered/Resources/cat-stamp.json in Resources */ = {isa = PBXBuildFile; fileRef = A12520260000000000000004 /* Ordered/Resources/cat-stamp.json */; };
+		A12620260000000000000003 /* Ordered/Resources/snowman-stamp.json in Resources */ = {isa = PBXBuildFile; fileRef = A12620260000000000000004 /* Ordered/Resources/snowman-stamp.json */; };
 		A12709260000000000000001 /* QuickFinishIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12709260000000000000002 /* QuickFinishIntent.swift */; };
+		A13120260000000000000001 /* ReminderSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13120260000000000000002 /* ReminderSyncService.swift */; };
 		A24000000000000000000001 /* Model/QuickFinishOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24000000000000000000002 /* Model/QuickFinishOrder.swift */; };
 /* End PBXBuildFile section */
 
@@ -146,7 +149,13 @@
 		A11320260000000000000002 /* EventCompletionIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventCompletionIcon.swift; sourceTree = "<group>"; };
 		A11320260000000000000004 /* Ordered/Resources/party-popper.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Ordered/Resources/party-popper.json"; sourceTree = SOURCE_ROOT; };
 		A11520260000000000000002 /* CompletionSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompletionSnapshotStore.swift; sourceTree = "<group>"; };
+		A12520260000000000000004 /* Ordered/Resources/cat-stamp.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Ordered/Resources/cat-stamp.json"; sourceTree = SOURCE_ROOT; };
+		A12620260000000000000004 /* Ordered/Resources/snowman-stamp.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Ordered/Resources/snowman-stamp.json"; sourceTree = SOURCE_ROOT; };
 		A12709260000000000000002 /* QuickFinishIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickFinishIntent.swift; sourceTree = "<group>"; };
+		A13020260000000000000001 /* BadHabitCategory.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = BadHabitCategory.xcdatamodel; sourceTree = "<group>"; };
+		A13120260000000000000002 /* ReminderSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderSyncService.swift; sourceTree = "<group>"; };
+		A13120260000000000000003 /* ReminderSync.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = ReminderSync.xcdatamodel; sourceTree = "<group>"; };
+		A22520260000000000000001 /* StandardCategories.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = StandardCategories.xcdatamodel; sourceTree = "<group>"; };
 		A23000000000000000000003 /* FlatEvents.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = FlatEvents.xcdatamodel; sourceTree = "<group>"; };
 		A23000000000000000000004 /* Sectionless.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = Sectionless.xcdatamodel; sourceTree = "<group>"; };
 		A23000000000000000000005 /* PersistentPlan.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = PersistentPlan.xcdatamodel; sourceTree = "<group>"; };
@@ -182,6 +191,7 @@
 		2C14A3192C76C72900807FFB /* ViewModel */ = {
 			isa = PBXGroup;
 			children = (
+				A13120260000000000000002 /* ReminderSyncService.swift */,
 				2C024C3E2D5E338B009A3F1F /* StatViewModel.swift */,
 				A11520260000000000000002 /* CompletionSnapshotStore.swift */,
 				2C96053A2C82D21900A1736D /* WelcomeVM.swift */,
@@ -338,6 +348,8 @@
 				2C4BCF9E2C84D04E0001AD4C /* EventInfo.swift */,
 				A11320260000000000000002 /* EventCompletionIcon.swift */,
 				A11320260000000000000004 /* Ordered/Resources/party-popper.json */,
+				A12520260000000000000004 /* Ordered/Resources/cat-stamp.json */,
+				A12620260000000000000004 /* Ordered/Resources/snowman-stamp.json */,
 				2C0272FB2D6434A00033FC5B /* EventList.swift */,
 				2CC2E7242DD0C101005D977B /* ProgressStepBar.swift */,
 				A1092026000000000000000A /* ShowCaseHelper.swift */,
@@ -446,6 +458,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A11320260000000000000003 /* Ordered/Resources/party-popper.json in Resources */,
+				A12520260000000000000003 /* Ordered/Resources/cat-stamp.json in Resources */,
+				A12620260000000000000003 /* Ordered/Resources/snowman-stamp.json in Resources */,
 				2C0AE01F3089E187009222E2 /* Ordered.icon in Resources */,
 				2C15B8012C3D0F3800B008DB /* Preview Assets.xcassets in Resources */,
 				2C107AD82DE1BF00007A9D17 /* Configuration.storekit in Resources */,
@@ -460,6 +474,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A13120260000000000000001 /* ReminderSyncService.swift in Sources */,
 				A11320260000000000000001 /* EventCompletionIcon.swift in Sources */,
 				A12709260000000000000001 /* QuickFinishIntent.swift in Sources */,
 				A24000000000000000000001 /* Model/QuickFinishOrder.swift in Sources */,
@@ -653,6 +668,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Ordered/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Ordered;
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Ordered links today’s reminders to your plan, creates reminders when you plan events, and syncs completion and removal between both apps.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -663,7 +679,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 4.0;
+				MARKETING_VERSION = 4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = website.ordered;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -688,6 +704,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Ordered/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Ordered;
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Ordered links today’s reminders to your plan, creates reminders when you plan events, and syncs completion and removal between both apps.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -698,7 +715,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 4.0;
+				MARKETING_VERSION = 4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = website.ordered;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -814,8 +831,11 @@
 				A11020260000000000000002 /* DailyVisibilityOverride.xcdatamodel */,
 				A11020260000000000000003 /* DailyCategoryVisibility.xcdatamodel */,
 				A11020260000000000000004 /* DailyCategoryOverride.xcdatamodel */,
+				A13020260000000000000001 /* BadHabitCategory.xcdatamodel */,
+				A13120260000000000000003 /* ReminderSync.xcdatamodel */,
+				A22520260000000000000001 /* StandardCategories.xcdatamodel */,
 			);
-			currentVersion = A11020260000000000000004 /* DailyCategoryOverride.xcdatamodel */;
+			currentVersion = A22520260000000000000001 /* StandardCategories.xcdatamodel */;
 			path = Ordered.xcdatamodeld;
 			sourceTree = "<group>";
 			versionGroupType = wrapper.xcdatamodel;

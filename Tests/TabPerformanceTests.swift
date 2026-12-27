@@ -126,6 +126,16 @@ struct TabPerformanceTests {
         precondition(stats.snapshot.count(eventID: a.objectID, days: [todayKey]) == priorCount + 1)
         NotificationCenter.default.removeObserver(token)
 
+        vm.currentDate = today
+        for range in StatisticRange.allCases {
+            vm.range = range
+            let columns = vm.chartColumns(completions: stats.snapshot, dayPlannerVM: planner)
+            let days = vm.currentDates(dayPlannerVM: planner).map { $0.getYYMMDD() }
+            precondition(columns.reduce(0) { $0 + $1.count } == stats.snapshot.count(days: days))
+            let detail = vm.eventColumns(for: a, completions: stats.snapshot, dayPlannerVM: planner)
+            precondition(detail.reduce(0) { $0 + $1.count } == stats.snapshot.count(eventID: a.objectID, days: days))
+        }
+
         print("PASS: daily counts, one-time/pending events, edits/deletes, date changes, hidden-tab deferral, unchanged-tab reuse, statistics equivalence, ranking cache, pin/period invalidation, and cross-context merges")
         print("20 unchanged Home revisits: 1 fetch; 100 unchanged Statistics renders per range: 0 ranking rebuilds")
     }

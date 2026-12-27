@@ -8,12 +8,47 @@
 import SwiftUI
 
 struct SettingView: View{
+    @ObservedObject var viewModel: ContentViewModel
+    private var currentAnimation: CompletionAnimationStyle {
+        CompletionAnimationStyle.resolved(completionAnimation)
+    }
+
     @AppStorage("DayStartTime") private var dayStartTime = MyCalendar.defaultDayStartHour
     @AppStorage("FirstWeekday") private var firstWeekday = 0
     
+    @AppStorage(CompletionAnimationStyle.preferenceKey) private var completionAnimation = CompletionAnimationStyle.partyPopper.rawValue
+    @State private var previewID = UUID()
+
     var body: some View{
         
         List {
+            SwiftUI.Section("Event completion") {
+                Picker("Animation", selection: $completionAnimation) {
+                    ForEach(CompletionAnimationStyle.allCases) { style in
+                        Text(style.title).tag(style.rawValue)
+                    }
+                }
+                .pickerStyle(.menu)
+                .tint(.cPrimary)
+
+                if currentAnimation != .partyPopper {
+                    CompletionStampColorPicker(viewModel: viewModel)
+                }
+                HStack {
+                    EventCompletionIcon(
+                        icon: "🎉", eventID: nil, fontSize: 32, draftID: previewID,
+                        previewStyle: currentAnimation
+                    )
+                        .frame(width: 100, height: 100)
+                    Spacer()
+                    Button("Preview animation") {
+                        HapticFeedback.soft()
+                        EventCompletionCelebrations.shared.celebrate(draftID: previewID)
+                    }
+                    .buttonStyle(.borderless)
+                    .tint(.cPrimary)
+                }
+            }
             SwiftUI.Section {
                 Picker("First day of week", selection: Binding(
                     get: { (0...2).contains(firstWeekday) ? firstWeekday : 0 },
@@ -35,7 +70,11 @@ struct SettingView: View{
                 .pickerStyle(.menu)
                 .tint(.cPrimary)
             }
-
+            ReminderSettingsSection()
+        }
+        .onAppear { completionAnimation = CompletionAnimationStyle.resolved(completionAnimation).rawValue }
+        .onDisappear {
+            EventCompletionCelebrations.shared.cancel(draftID: previewID)
         }
         .contentMargins(.bottom, 80, for: .scrollContent)
         .ignoresSafeArea(.container, edges: .bottom)

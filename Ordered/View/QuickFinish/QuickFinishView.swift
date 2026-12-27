@@ -6,6 +6,8 @@
 import SwiftUI
 import CoreData
 import UIKit
+import ImageIO
+import PhotosUI
 
 struct QuickFinishView: View {
     @ObservedObject var viewModel: ContentViewModel
@@ -35,6 +37,7 @@ struct QuickFinishView: View {
     @State private var dayKey = MyCalendar.getToday().getYYMMDD()
     @State private var categoryPreview: QuickFinishEventGroup?
     @State private var finishError: String?
+    @State private var categoryToPlan: QuickFinishEventGroup?
     @Environment(\.managedObjectContext) private var context
     @FetchRequest(sortDescriptors: []) private var categoryDisplayStates: FetchedResults<CategoryDisplayState>
 
@@ -42,6 +45,8 @@ struct QuickFinishView: View {
         repeating: GridItem(.flexible(), spacing: 14),
         count: 3
     )
+
+    private var isMorning: Bool { viewModel.showMorning && !viewModel.tutorial.isActive }
 
     private var shouldTrackPlanCollapse: Bool {
         viewModel.planBarExpansion > 0
@@ -51,7 +56,7 @@ struct QuickFinishView: View {
     var body: some View {
         let visibleGroups = makeEventGroups(from: visibleEvents)
         let finishedIDs = finishedGroupIDs(in: visibleGroups)
-        let groups = viewModel.quickFinishSearchText.isEmpty ? visibleGroups : eventGroups
+        let groups = (isMorning || viewModel.quickFinishSearchText.isEmpty) ? visibleGroups : eventGroups
         let heldIDs = Set(visibleGroups.filter { group in
             group.events.contains { celebrations.holdsCategoryOpen(eventID: $0.objectID) }
         }.map(\.id))
@@ -65,14 +70,20 @@ struct QuickFinishView: View {
 
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
-                if viewModel.showQuickFinishSearch {
+                if isMorning {
+                    Text("Good morning")
+                        .font(.largeTitle.bold())
+                        .padding(.horizontal, K.horizontal_padding)
+                        .padding(.top, 20)
+                }
+                if viewModel.showQuickFinishSearch && !isMorning {
                     TextField("Search events", text: $viewModel.quickFinishSearchText)
                         .textFieldStyle(.roundedBorder)
                         .padding(.horizontal, K.horizontal_padding)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
-                if !pillGroups.isEmpty {
+                if !pillGroups.isEmpty && !isMorning {
                     ScrollView(.horizontal) {
                         HStack(spacing: 8) {
                             ForEach(pillGroups) { group in
@@ -85,10 +96,23 @@ struct QuickFinishView: View {
                 }
 
                 ForEach(groups) { group in
-                    eventGroup(group, isFinished: finishedIDs.contains(group.id))
+                    if isMorning {
+                        expandedOrUnfinishedGroup(group, isFinished: finishedIDs.contains(group.id), isCollapsed: false)
+                    } else {
+                        eventGroup(group, isFinished: finishedIDs.contains(group.id))
+                    }
                 }
 
-                if groups.isEmpty && pillGroups.isEmpty {
+                if isMorning {
+                    VStack(spacing: 10) {
+                        ForEach(viewModel.quickFinishOrders.orders) { order in
+                            morningOrderRow(order.name, id: order.id, photo: order.morningPhoto)
+                        }
+                        morningOrderRow("All Events", id: nil)
+                    }
+                    .padding(.horizontal, K.horizontal_padding)
+                }
+                if groups.isEmpty && pillGroups.isEmpty && !isMorning {
                     ContentUnavailableView(
                         viewModel.quickFinishSearchText.isEmpty ? (events.isEmpty ? "No Events" : "No Visible Events") : "No Results",
                         systemImage: "checkmark.circle",
@@ -132,6 +156,21 @@ struct QuickFinishView: View {
         }
         .onChange(of: completionStore.errorMessage) { _, error in
             if let error { finishError = error }
+        }
+        .confirmationDialog("Add category to your plan?", isPresented: Binding(
+            get: { categoryToPlan != nil },
+            set: { if !$0 { categoryToPlan = nil } }
+        ), titleVisibility: .visible) {
+            if let group = categoryToPlan {
+                Button("Add \(group.events.filter { !isHiddenToday($0) }.count) events") {
+                    do { try ReminderSyncService.shared.plan(group.events.filter { !isHiddenToday($0) }) }
+                    catch { finishError = error.localizedDescription }
+                    categoryToPlan = nil
+                }
+            }
+            Button("Cancel", role: .cancel) { categoryToPlan = nil }
+        } message: {
+            Text("Visible events will be added to your plan and Apple Reminders, due today without an alert. Already-planned events are skipped.")
         }
         .sheet(item: $categoryPreview) { group in
             NavigationStack {
@@ -199,6 +238,21 @@ struct QuickFinishView: View {
         .animation(.easeInOut(duration: 0.2), value: settledFinishedIDs)
     }
 
+    private func morningOrderRow(_ name: String, id: UUID?, photo: Data? = nil) -> some View {
+        Button { viewModel.chooseMorningOrder(id) } label: {
+            HStack(spacing: 12) {
+                OrderPhotoCircle(data: photo)
+                Text(name).font(.headline)
+                Spacer()
+                Image(systemName: "chevron.right")
+            }
+            .foregroundStyle(.cPrimary)
+            .padding(18)
+            .background(Color.color1, in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+    }
+
     private var visibleEvents: [Event] {
         Array(events).filter { !isHiddenToday($0) }
     }
@@ -207,6 +261,7 @@ struct QuickFinishView: View {
         let day = dayKey
         if event.hiddenDay == day { return true }
         if event.visibleDay == day { return false }
+        if isMorning { return false }
         return viewModel.quickFinishOrders.selected?.hiddenEventIDs
             .contains(event.objectID.uriRepresentation().absoluteString) == true
     }
@@ -253,6 +308,7 @@ struct QuickFinishView: View {
     private func makeEventGroups(from includedEvents: [Event], includingHiddenCategories: Bool = false) -> [QuickFinishEventGroup] {
         let includedIDs = Set(includedEvents.map(\.objectID))
         var groups = categories.compactMap { category -> QuickFinishEventGroup? in
+            if isMorning && category.name != "Morning" { return nil }
             let categoryEvents = category.orderedActiveEvents.filter { includedIDs.contains($0.objectID) }
             guard !categoryEvents.isEmpty else { return nil }
 
@@ -266,19 +322,19 @@ struct QuickFinishView: View {
         }
 
         let uncategorizedEvents = includedEvents.filter { $0.activeCategories.isEmpty }
-        if !uncategorizedEvents.isEmpty {
+        if !uncategorizedEvents.isEmpty && !isMorning {
             groups.append(
                 QuickFinishEventGroup(
                     id: "uncategorized",
                     icon: "🏷️",
-                    name: "Uncategorized",
+                    name: "Others",
                     color: .color1,
                     events: uncategorizedEvents
                 )
             )
         }
 
-        if let order = viewModel.quickFinishOrders.selected {
+        if let order = viewModel.quickFinishOrders.selected, !isMorning {
             groups = order.arranged(groups, ids: order.groupIDs, identifier: { $0.id })
                 .map { group in
                     QuickFinishEventGroup(id: group.id, icon: group.icon, name: group.name, color: group.color,
@@ -287,7 +343,7 @@ struct QuickFinishView: View {
                 }
         }
         let hiddenIDs = hiddenCategoryIDs
-        return includingHiddenCategories ? groups : groups.filter { !hiddenIDs.contains($0.id) }
+        return (includingHiddenCategories || isMorning) ? groups : groups.filter { !hiddenIDs.contains($0.id) }
     }
 
     private var finishedEventCount: Int {
@@ -349,10 +405,7 @@ struct QuickFinishView: View {
     }
 
     private func categoryPill(_ group: QuickFinishEventGroup, isHidden: Bool) -> some View {
-        Button {
-            openCategoryPreview(group)
-        } label: {
-            HStack(spacing: 5) {
+        HStack(spacing: 5) {
                 Image(systemName: isHidden ? "eye.slash" : "checkmark.circle")
                 Text(group.icon)
                 Text(group.name)
@@ -366,8 +419,16 @@ struct QuickFinishView: View {
             .background(group.color, in: Capsule())
             .frame(minHeight: 44)
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        .gesture(LongPressGesture(minimumDuration: 0.45).exclusively(before: TapGesture()).onEnded { gesture in
+            switch gesture {
+            case .first(true): categoryToPlan = group
+            case .second: openCategoryPreview(group)
+            default: break
+            }
+        })
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { openCategoryPreview(group) }
+        .accessibilityAction(named: "Add category to plan and Reminders") { categoryToPlan = group }
         .accessibilityLabel("\(group.name), \(isHidden ? "hidden" : "completed")")
         .accessibilityHint("Show all category events, including hidden events")
     }
@@ -375,20 +436,25 @@ struct QuickFinishView: View {
     private func expandedOrUnfinishedGroup(_ group: QuickFinishEventGroup, isFinished: Bool, isCollapsed: Bool) -> some View {
         VStack(spacing: 14) {
             HStack(spacing: 10) {
-                Button {
-                    openCategoryPreview(group)
-                } label: {
-                    HStack(spacing: 10) {
-                        Text(group.icon)
-                        Text(group.name).bold()
-                    }
-                    .font(.title3)
-                    .foregroundStyle(.cPrimary)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                HStack(spacing: 10) {
+                    Text(group.icon)
+                    Text(group.name).bold()
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Show all category events, including hidden events")
+                .font(.title3)
+                .foregroundStyle(.cPrimary)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+                .gesture(LongPressGesture(minimumDuration: 0.45).exclusively(before: TapGesture()).onEnded { gesture in
+                    switch gesture {
+                    case .first(true): categoryToPlan = group
+                    case .second: openCategoryPreview(group)
+                    default: break
+                    }
+                })
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { openCategoryPreview(group) }
+                .accessibilityAction(named: "Add category to plan and Reminders") { categoryToPlan = group }
+                .accessibilityHint("Tap to show events. Hold to add visible events to your plan and Reminders.")
 
                 Capsule()
                     .fill(.color3)
@@ -746,11 +812,33 @@ private struct QuickFinishGroupDraft: Identifiable, Equatable {
     var isVisible: Bool = true
 }
 
+private struct OrderPhotoCircle: View {
+    let data: Data?
+
+    var body: some View {
+        Group {
+            if let data, let photo = UIImage(data: data) {
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Color.cPrimary.opacity(0.09)
+                    .overlay { Image(systemName: "list.bullet").font(.subheadline) }
+            }
+        }
+        .frame(width: 42, height: 42)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+    }
+}
+
 private struct QuickFinishEditor: View {
     @Environment(\.managedObjectContext) private var viewContext
     @ObservedObject var viewModel: ContentViewModel
     @State private var groups: [QuickFinishGroupDraft]
     @State private var draftName: String
+    @State private var photoItem: PhotosPickerItem?
+    @State private var photoError = false
     @State private var isRenaming = false
     @FocusState private var nameFocused: Bool
     @State private var saveError: String?
@@ -784,7 +872,7 @@ private struct QuickFinishEditor: View {
         let uncategorized = events.filter { $0.activeCategories.isEmpty }
         if !uncategorized.isEmpty {
             drafts.append(QuickFinishGroupDraft(
-                id: "uncategorized", categoryID: nil, name: "Uncategorized", icon: "🏷️",
+                id: "uncategorized", categoryID: nil, name: "Others", icon: "🏷️",
                 items: items(uncategorized)
             ))
         }
@@ -804,6 +892,23 @@ private struct QuickFinishEditor: View {
     var body: some View {
         NavigationStack {
             List {
+                if let orderID,
+                   let order = viewModel.quickFinishOrders.orders.first(where: { $0.id == orderID }) {
+                    Section("Morning Photo") {
+                        PhotosPicker(selection: $photoItem, matching: .images) {
+                            HStack(spacing: 12) {
+                                OrderPhotoCircle(data: order.morningPhoto)
+                                Text(order.morningPhoto == nil ? "Choose Photo" : "Change Photo")
+                            }
+                        }
+                        if order.morningPhoto != nil {
+                            Button("Remove Photo", role: .destructive) {
+                                photoItem = nil
+                                setMorningPhoto(nil)
+                            }
+                        }
+                    }
+                }
                 Section("Category Order") {
                     ForEach($groups) { $group in
                         visibilityRow(name: group.name, icon: group.icon, isVisible: $group.isVisible)
@@ -869,6 +974,26 @@ private struct QuickFinishEditor: View {
             }
             .onChange(of: groups) { _, _ in _ = save() }
             .onChange(of: draftName) { _, _ in _ = save() }
+            .task(id: photoItem) {
+                guard let photoItem else { return }
+                defer { if !Task.isCancelled { self.photoItem = nil } }
+                do {
+                    guard let data = try await photoItem.loadTransferable(type: Data.self),
+                          let thumbnail = morningThumbnail(from: data) else {
+                        if !Task.isCancelled { photoError = true }
+                        return
+                    }
+                    guard !Task.isCancelled else { return }
+                    setMorningPhoto(thumbnail)
+                } catch {
+                    if !Task.isCancelled { photoError = true }
+                }
+            }
+            .alert("Couldn't Load Photo", isPresented: $photoError) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text("Choose another photo or try again.")
+            }
             .alert("Couldn't Save Home", isPresented: Binding(
                 get: { saveError != nil },
                 set: { if !$0 { saveError = nil } }
@@ -881,6 +1006,31 @@ private struct QuickFinishEditor: View {
         }
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(hasUnsavedChanges)
+    }
+
+    private func setMorningPhoto(_ data: Data?) {
+        guard let index = viewModel.quickFinishOrders.orders.firstIndex(where: { $0.id == orderID }) else { return }
+        viewModel.quickFinishOrders.orders[index].morningPhoto = data
+    }
+
+    private func morningThumbnail(from data: Data) -> Data? {
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 512
+        ] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+        let photo = UIImage(cgImage: image)
+        let side: CGFloat = 144
+        let scale = side / min(photo.size.width, photo.size.height)
+        let width = photo.size.width * scale
+        let height = photo.size.height * scale
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).pngData { _ in
+            photo.draw(in: CGRect(x: (side - width) / 2, y: (side - height) / 2, width: width, height: height))
+        }
     }
 
     private func visibilityRow(name: String, icon: String, isVisible: Binding<Bool>) -> some View {

@@ -64,7 +64,7 @@ struct CompletedEventsView: View {
                         .id(completion.objectID.uriRepresentation().absoluteString)
                         .listRowBackground(Color.color5)
                         .swipeActions(edge: .trailing) {
-                            Button("Delete", systemImage: "trash", role: .destructive) {
+                            Button(completion.hasReminderLink ? "Uncheck" : "Delete", systemImage: completion.hasReminderLink ? "arrow.uturn.backward" : "trash", role: .destructive) {
                                 delete(completion)
                             }
                         }
@@ -177,6 +177,13 @@ struct CompletedEventsView: View {
     }
 
     private func delete(_ completion: Event_Cal) {
+        if completion.hasReminderLink {
+            do {
+                try ReminderSyncService.shared.setCompleted(completion, completed: false)
+                viewModel.refresh.toggle()
+            } catch { deleteError = error.localizedDescription }
+            return
+        }
         // Isolate the save so a failure cannot delete a row or roll back unrelated edits.
         let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
         context.persistentStoreCoordinator = viewContext.persistentStoreCoordinator
@@ -230,12 +237,12 @@ private struct CompletedEventRow: View {
             }
             Spacer(minLength: 0)
             Button(role: .destructive, action: delete) {
-                Image(systemName: "trash")
+                Image(systemName: completion.hasReminderLink ? "arrow.uturn.backward" : "trash")
                     .frame(width: 44, height: 44)
             }
             .showCase(.deleteCompletion, enabled: isTutorialTarget)
             .buttonStyle(.borderless)
-            .accessibilityLabel("Delete completion of \(completion.displayName)")
+            .accessibilityLabel("\(completion.hasReminderLink ? "Uncheck" : "Delete completion of") \(completion.displayName)")
         }
         .padding(.vertical, 4)
         .onChange(of: completion.displayIcon) { _, icon in

@@ -43,6 +43,21 @@ struct QuickFinishOrderTests {
         settings.selectedID = UUID()
         settings.save(to: defaults)
         precondition(QuickFinishOrderSettings.load(from: defaults).selectedID == nil)
-        print("PASS: independent copies, visibility, rename, saved selection, reload, and library changes")
+        let beforeSync = settings.orders
+        settings.syncCategoryOrder(groupID: "work", eventIDs: ["new-b", "email", "meeting"])
+        for (before, after) in zip(beforeSync, settings.orders) {
+            precondition(after.eventIDs["work"] == ["new-b", "email", "meeting"])
+            precondition(after.eventIDs["personal"] == before.eventIDs["personal"])
+            precondition(after.groupIDs == before.groupIDs)
+            precondition(after.hiddenEventIDs == before.hiddenEventIDs && after.hiddenGroupIDs == before.hiddenGroupIDs)
+            precondition(after.id == before.id && after.name == before.name)
+        }
+        settings.save(to: defaults)
+        precondition(QuickFinishOrderSettings.load(from: defaults).orders.allSatisfy {
+            $0.eventIDs["work"] == ["new-b", "email", "meeting"]
+        })
+        settings.syncCategoryOrder(groupID: "work", eventIDs: [])
+        precondition(settings.orders.allSatisfy { $0.eventIDs["work"] == [] })
+        print("PASS: independent copies, visibility, rename, saved selection, reload, library changes, and category order syncing")
     }
 }

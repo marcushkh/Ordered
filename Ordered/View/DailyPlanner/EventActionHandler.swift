@@ -18,6 +18,11 @@ final class EventActionHandler: ObservableObject {
     @MainActor
     @discardableResult
     func quickFinish(_ event: Event, on date: Date) throws -> Event_Cal {
+        if let item = try ReminderSyncService.shared.firstPlannedItem(for: event) {
+            try ReminderSyncService.shared.setCompleted(item, completed: true)
+            EventCompletionCelebrations.shared.celebrate(eventID: event.objectID, completionID: item.objectID)
+            return item
+        }
         let celebrations = EventCompletionCelebrations.shared
         let preparation = celebrations.prepareCompletion(eventID: event.objectID)
         defer { celebrations.endPreparation(eventID: event.objectID, token: preparation) }

@@ -14,9 +14,15 @@ import RevenueCatUI
 struct ContentView: View {
 
     @Environment(\.managedObjectContext) private var viewContext
+    @FetchRequest(
+        sortDescriptors: [],
+        predicate: NSPredicate(format: "isActive == true AND name == %@", "Morning")
+    ) private var morningCategories: FetchedResults<Category>
+
     @StateObject var viewModel = ContentViewModel()
     @StateObject var dayPlannerVM = DayPlannerViewModel()
     @StateObject var statViewModel = StatViewModel()
+    @ObservedObject private var reminderSync = ReminderSyncService.shared
     
     @AppStorage("welcomeScreen") var welcomeScreen: Bool = true
     
@@ -36,6 +42,7 @@ struct ContentView: View {
             Background(color: .cBackground, allFocusStates: [$searchTyping]){
                 VStack(spacing: 0){
                     //Top Bar
+                    if !(viewModel.showMorning && viewModel.currentTab == .quick && !viewModel.tutorial.isActive) {
                     TopBar(
                         viewModel: viewModel,
                         dayPlannerVM: dayPlannerVM,
@@ -46,7 +53,16 @@ struct ContentView: View {
                         }
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: viewModel.currentTab)
                         .zIndex(2)
+                    }
                     
+                    if reminderSync.errorMessage != nil && viewModel.currentTab != .setting {
+                        Button { viewModel.currentTab = .setting } label: {
+                            Label("Reminders sync needs attention. Open Settings", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                                .padding(8)
+                        }
+                    }
                     // Keep each tab's identity, scroll position and loaded data.
                     TabView(selection: $viewModel.currentTab) {
                         QuickFinishView(viewModel: viewModel, dayPlannerVM: dayPlannerVM)
@@ -62,7 +78,7 @@ struct ContentView: View {
                             .showCase(.statistics)
                             .toolbar(.hidden, for: .tabBar)
                             .tag(TabBarItem.statistic)
-                        SettingView()
+                        SettingView(viewModel: viewModel)
                             .toolbar(.hidden, for: .tabBar)
                             .tag(TabBarItem.setting)
                     }
@@ -88,6 +104,7 @@ struct ContentView: View {
                 }
                 .onAppear {
                     refreshCurrentDay()
+                    ReminderSyncService.shared.scheduleSync()
                     if !welcomeScreen { viewModel.startTutorialIfNeeded() }
                 }
                 .onChange(of: welcomeScreen) { _, isShowing in
@@ -98,7 +115,10 @@ struct ContentView: View {
                         viewModel.presentTutorialFollowUpIfNeeded()
                     }
                 }
-                .onReceive(dayClock) { _ in refreshCurrentDay() }
+                .onReceive(dayClock) { _ in
+                    refreshCurrentDay()
+                    ReminderSyncService.shared.scheduleSync()
+                }
                 .onChange(of: dayStartTime) { _, _ in
                     refreshCurrentDay()
                     viewModel.viewedDate = MyCalendar.getToday()
@@ -108,6 +128,7 @@ struct ContentView: View {
                 .onChange(of: scenePhase, { oldValue, newValue in
                     if newValue == .active {
                         refreshCurrentDay()
+                        ReminderSyncService.shared.scheduleSync()
                         Task { await viewModel.refreshSubscriptionStatus() }
                     }
                 })
@@ -144,6 +165,7 @@ struct ContentView: View {
 
     private func refreshCurrentDay() {
         let today = MyCalendar.getToday()
+        viewModel.refreshMorning(for: today, hasMorningCategory: !morningCategories.isEmpty)
         if dayPlannerVM.currentDate != today {
             dayPlannerVM.setCurrentDate(to: today)
         }

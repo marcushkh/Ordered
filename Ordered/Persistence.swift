@@ -61,6 +61,7 @@ final class PersistenceController: ObservableObject {
             if error == nil {
                 do {
                     try adoptQuickFinishOrder()
+                    try Self.retireDefaultCategory(in: container.persistentStoreCoordinator)
                 } catch let migrationError {
                     error = migrationError
                 }
@@ -78,6 +79,36 @@ final class PersistenceController: ObservableObject {
 }
 
 extension PersistenceController {
+    /// The old installer also adopted user categories by name. Only remove an
+    /// empty, unmodified default from a store where that installer ran.
+    static func retireDefaultCategory(in coordinator: NSPersistentStoreCoordinator) throws {
+        let key = "Ordered.BadHabitCategory.v1"
+        for store in coordinator.persistentStores {
+            var metadata = coordinator.metadata(for: store)
+            guard metadata[key] as? Bool == true else { continue }
+            let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+            context.persistentStoreCoordinator = coordinator
+            let request: NSFetchRequest<Category> = Category.fetchRequest()
+            request.affectedStores = [store]
+            request.predicate = NSPredicate(format: "name == %@ AND isActive == YES", "Bad habit")
+            let matches = try context.fetch(request)
+            if matches.count == 1, let category = matches.first,
+               category.icon == "🚫", category.color == "F8CACF",
+               (category.events?.count ?? 0) == 0, (category.legacyEvents?.count ?? 0) == 0 {
+                context.delete(category)
+            }
+            metadata.removeValue(forKey: key)
+            coordinator.setMetadata(metadata, for: store)
+            do {
+                try context.save()
+            } catch {
+                metadata[key] = true
+                coordinator.setMetadata(metadata, for: store)
+                throw error
+            }
+        }
+    }
+
     /// Import Finish Now's previous ordering once, before either page reads the store.
     /// Subsequent edits use only the shared Library order.
     private func adoptQuickFinishOrder() throws {

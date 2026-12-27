@@ -60,6 +60,31 @@ class ContentViewModel: ObservableObject{
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
+    @Published var showMorning = false
+    @AppStorage("morningDismissedDay") private var morningDismissedDay = ""
+
+    func refreshMorning(for day: Date, hasMorningCategory: Bool) {
+        let dayKey = day.getYYMMDD()
+        guard morningDismissedDay != dayKey else { return }
+
+        guard hasMorningCategory, !quickFinishOrders.orders.isEmpty else {
+            // Keep later manual selections intact when the day clock refreshes.
+            if quickFinishOrders.selectedID != nil { quickFinishOrders.selectedID = nil }
+            morningDismissedDay = dayKey
+            if showMorning { showMorning = false }
+            return
+        }
+
+        if !showMorning { showMorning = true }
+    }
+
+    func chooseMorningOrder(_ id: UUID?) {
+        quickFinishOrders.selectedID = id
+        morningDismissedDay = MyCalendar.getToday().getYYMMDD()
+        showMorning = false
+        currentTab = .quick
+    }
+
     @Published var refresh = false
     @Published var viewedDate = MyCalendar.getToday()
     @Published var completedEventsShareRequest = UUID()
@@ -68,11 +93,12 @@ class ContentViewModel: ObservableObject{
     @Published var planBarExpansion: CGFloat = 0
 
     func plan(_ event: Event) throws {
-        try event.addToPlan()
+        try ReminderSyncService.shared.plan([event])
     }
 
     func clearPlan() throws {
         try PlanStore.clear(in: Model.viewContext)
+        ReminderSyncService.shared.scheduleSync()
     }
 
     func removeFromPlan(_ event: Event) throws {
@@ -104,6 +130,7 @@ class ContentViewModel: ObservableObject{
             hasPremium: customerInfo.entitlements.all["Premium"]?.isActive == true,
             requestDate: customerInfo.requestDate
         )
+        EventCompletionCelebrations.shared.hasPremium = isSubscriptionActive
     }
 
     func observeSubscriptionUpdates() async {

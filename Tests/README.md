@@ -88,3 +88,86 @@ UI check: open a category containing both a daily-hidden event and an order-hidd
 Automatic saving UI checks: edit an existing category name and icon, add/remove an event, and reorder events. Close with Done and repeat using sheet dismissal; relaunch to verify persistence. Rename an existing event and change its emoji, close it, and relaunch. In Quick Finish, rename a custom order, change category/event visibility, and reorder both; verify changes survive closing, switching orders, and relaunching. Repeat reordering in All Events and verify Library shares the new order. Empty category/event names must not replace the last valid saved name or allow closing until corrected. Failed saves must keep the editor open with edits available for retry. Opening editors or advancing the tutorial without editing must create no records. New categories retain Create; new reusable events retain Create and one-time events retain Add. Canceling those creation drafts must create nothing. Swipe-delete confirmation must still preserve the event on Cancel and deactivate it on Delete.
 
 Rectangle calendar swipe check: drag the week left/right and verify dates follow the finger, then slide into the adjacent week. A short drag must snap back without changing the selected date. A completed swipe must keep the same weekday selected, update the month header and completion list, and share the newly selected day. Repeat across month/year boundaries and after many consecutive swipes. Today and the date picker must return to the correct week; date buttons must still work. With Reduce Motion enabled, week selection must work without the settling animation. VoiceOver Previous week/Next week actions must still change weeks.
+
+### Category migration and statistics
+
+Run from the Ordered project directory. These tests use temporary stores.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+d=$(mktemp -d)
+mkdir "$d/generated"
+xcrun momc --action generate --swift-version 5.0 Ordered/Ordered.xcdatamodeld "$d/generated"
+xcrun momc Ordered/Ordered.xcdatamodeld "$d/Ordered.momd"
+xcrun swiftc -parse-as-library -module-cache-path "$d/cache" "$d"/generated/*.swift Ordered/Persistence.swift Tests/BadHabitMigrationTests.swift -o "$d/migration"
+"$d/migration" "$d/Ordered.momd"
+xcrun swiftc -parse-as-library -module-cache-path "$d/cache" "$d"/generated/*.swift Ordered/ViewModel/CompletionSnapshotStore.swift Ordered/ViewModel/StatViewModel.swift Ordered/ViewModel/DayPlannerViewModel.swift Ordered/Model/MyCalendar.swift Ordered/Component/Date+Ext.swift Tests/TabPerformanceTests.swift -o "$d/checks"
+"$d/checks" "$d/Ordered.momd/StandardCategories.mom"
+```
+
+Both legacy models upgrade to StandardCategories. Check that the empty built-in category disappears, customized and populated categories survive, and all completions count once in the same chart.
+
+### Morning screen and Apple Reminders
+
+The historical migration test covers the introduction of ReminderSync. Run the sync checks with the current model. The following tests do not
+request Reminders permission or change the user's real reminders:
+
+```sh
+mkdir -p /tmp/ordered-reminders-tests/generated
+/Applications/Xcode.app/Contents/Developer/usr/bin/momc Ordered/Ordered.xcdatamodeld/StandardCategories.xcdatamodel /tmp/ordered-reminders-tests/Current.mom
+/Applications/Xcode.app/Contents/Developer/usr/bin/momc --action generate --swift-version 5.0 Ordered/Ordered.xcdatamodeld /tmp/ordered-reminders-tests/generated
+/Applications/Xcode.app/Contents/Developer/usr/bin/momc Ordered/Ordered.xcdatamodeld/ReminderSync.xcdatamodel /tmp/ordered-reminders-tests/New.mom
+/Applications/Xcode.app/Contents/Developer/usr/bin/momc Ordered/Ordered.xcdatamodeld/BadHabitCategory.xcdatamodel /tmp/ordered-reminders-tests/Old.mom
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun swiftc -parse-as-library -module-cache-path /tmp/ordered-reminders-tests/cache /tmp/ordered-reminders-tests/generated/*.swift Ordered/Model/PlanItem.swift Ordered/Model/MyCalendar.swift Ordered/Component/Date+Ext.swift Ordered/ViewModel/ReminderSyncService.swift Tests/ReminderSyncTests.swift -o /tmp/ordered-reminders-tests/checks
+/tmp/ordered-reminders-tests/checks /tmp/ordered-reminders-tests/Current.mom
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun swiftc -parse-as-library -module-cache-path /tmp/ordered-reminders-tests/cache Tests/ReminderMigrationTests.swift -o /tmp/ordered-reminders-tests/migration
+/tmp/ordered-reminders-tests/migration /tmp/ordered-reminders-tests/Old.mom /tmp/ordered-reminders-tests/New.mom
+```
+
+The tests cover matching precedence, ambiguous names, today-only imports, separate
+linked occurrences, repeated reconciliation, completion/undo isolation, queued
+local writes winning over stale snapshots, recurring rollover, deletion tombstones,
+and preservation of IDs, category flags, plan ordering and history during migration.
+
+Device acceptance checks:
+
+- First opening on a new device calendar day shows “Good morning,” only the exact
+  `Morning` category, and Order rows. Its events remain tickable and the top bar is
+  hidden. Selecting an Order (or All Events) restores Home until the next day,
+  including after relaunch. Missing Morning or no saved Orders must not block entry.
+- Hold an event to plan it. Allow Reminders access and verify one reminder appears
+  in the `Ordered` list, due today with no timed alarm. Hold it again: no duplicate.
+  Deny access: the local plan remains usable and Settings explains how to reconnect.
+- Hold a category header or pill. Cancel creates nothing; confirm adds only visible
+  events in display order. Existing planned events are skipped. Category export is
+  saved locally as a batch before remote writes, with failures retained for retry.
+- Add reminders due today in multiple lists, plus overdue, future, and undated
+  controls. Only today is imported automatically. Title matches take precedence
+  over list matches. Two differently named reminders in a list named for an event
+  remain two plan items; each completion counts once toward that event.
+- Tick in either app; reopen Ordered after completing in Reminders while Ordered
+  is closed. Repeated refreshes must not duplicate history. Uncheck in Reminders or
+  use Uncheck in Ordered's completed list: only that occurrence is undone. A main
+  event tile completes its first unfinished linked item in plan order.
+- Remove a linked plan item or clear the plan: corresponding Apple Reminders are
+  deleted, not just unlinked. Pending deletions retry after access is restored.
+- Settings → Apple Reminders → Link an existing reminder supports explicit event
+  selection and reminder search. Future/undated explicit links remain out of today's
+  plan until due today. Deleting a remote incomplete reminder removes it from the
+  visible plan; completed history is retained.
+- Test recurring reminders with the user's actual account provider, revoked access,
+  read-only shared lists, offline account sync, midnight, and changes on another
+  device. Automatic refresh occurs on foreground entry, EventKit changes and every
+  30 seconds while the content view is active; background instant sync is not promised.
+
+Ordering stays local to Ordered. Matching ignores case and surrounding spaces;
+ambiguous duplicate event names remain one-time items until explicitly linked.
+Reminder due dates follow the device's calendar day, while completion history honors
+Ordered's configured day-start hour. A queued local change takes precedence over a
+remote state observed before that write is flushed.
+
+### Completion stamp preferences
+
+Settings → Event completion offers all animations for free. Red and blue are free. Purple, pink, orange and the final custom picker require Premium. Buying or restoring Premium leaves the animation unchanged. Check that a custom color survives switching to blue and relaunching. Cat uses the selected ink; snowman uses a brighter, more saturated shade on its hat and nose with solid black eyes/buttons. The selected color and the last custom color are saved separately on this device. Playback snapshots its style, color and a temporary random tilt so settings changes do not recolor, rotate or restart an active celebration. Cat angles vary from ±6–14° and snowman angles from ±2–20°. Angles exist only for that playback and are not stored in the database. Legacy `catStamp` (Finish cat) preferences migrate to `plainCatStamp` (regular cat) at launch.
+
+`CompletionStampSettingsTests.swift` checks the retired-selection migration against the production preference enum. Run `python3 Tests/run_completion_stamp_settings.py` to extract and test the production preference enum. Other animation selections remain unchanged.

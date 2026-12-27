@@ -17,6 +17,8 @@ struct OrderedApp: App {
     @AppStorage("welcomeScreen") var welcomeScreen: Bool = true
     
     init() {
+        CompletionAnimationStyle.migrateRetiredSelection()
+        CompletionStampColor.migratePalette()
         if !Purchases.isConfigured {
             Purchases.configure(withAPIKey: "appl_xnYsiELHTsABRcVdfAShQCpYvQK")
         }

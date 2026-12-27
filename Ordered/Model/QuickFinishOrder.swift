@@ -8,6 +8,7 @@ struct QuickFinishOrder: Codable, Identifiable {
     var eventIDs: [String: [String]]
     var hiddenGroupIDs: Set<String>
     var hiddenEventIDs: Set<String>
+    var morningPhoto: Data? = nil
 
     func arranged<T>(_ values: [T], ids: [String], identifier: (T) -> String) -> [T] {
         let ranks = Dictionary(ids.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
@@ -50,5 +51,11 @@ struct QuickFinishOrderSettings: Codable {
         guard let index = orders.firstIndex(where: { $0.id == selectedID }) else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         orders[index].name = trimmed.isEmpty ? "New Order" : trimmed
+    }
+
+    mutating func syncCategoryOrder(groupID: String, eventIDs: [String]) {
+        for index in orders.indices {
+            orders[index].eventIDs[groupID] = eventIDs
+        }
     }
 }

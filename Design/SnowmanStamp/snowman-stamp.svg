@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">Two-color snowman stamp</title>
+  <desc id="description">A circular white snowman with a smaller round head, a larger round body, and a coral hat and tapered carrot nose. Eyes and buttons are transparent cutouts. Editable vectors with two ink colors and a transparent background.</desc>
+  <g id="snowman" fill="#FFFFFF">
+    <!-- Circular body: radius 260. Circular head: radius 160. -->
+    <path id="body" fill-rule="evenodd" d="M772 660 A260 260 0 1 0 252 660 A260 260 0 1 0 772 660 Z M527 600 A15 15 0 1 0 497 600 A15 15 0 1 0 527 600 Z M527 686 A15 15 0 1 0 497 686 A15 15 0 1 0 527 686 Z"/>
+    <path id="head" fill-rule="evenodd" d="M672 335 A160 160 0 1 0 352 335 A160 160 0 1 0 672 335 Z M477 321 A12 12 0 1 0 453 321 A12 12 0 1 0 477 321 Z M571 321 A12 12 0 1 0 547 321 A12 12 0 1 0 571 321 Z"/>
+    <path id="carrot-nose" fill="#DB4D4A" d="M503 350 C521 350 549 358 586 370 Q593 373 586 376 C549 383 520 389 503 389 C489 389 487 351 503 350 Z"/>
+    <path id="top-hat" fill="#DB4D4A" d="M393 170 Q393 154 409 154 L615 154 Q631 154 631 170 L631 219 L677 219 Q692 219 692 234 L692 238 Q692 253 677 253 L347 253 Q332 253 332 238 L332 234 Q332 219 347 219 L393 219 Z"/>
+  </g>
+</svg>

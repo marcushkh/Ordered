@@ -24,7 +24,7 @@ struct OneTimeEventEditor: View {
                             .onSubmit { nameTyping = false }
                     }
                 } footer: {
-                    Text("Added to your plan for one-time use. It won’t appear in your Library.")
+                    Text("Added to your plan and Apple Reminders, due today without an alert. It won’t appear in your Library.")
                 }
             }
             .navigationTitle("One-Time Event")
@@ -37,6 +37,7 @@ struct OneTimeEventEditor: View {
                     Button("Add") {
                         do {
                             try PlanStore.createOneTime(name: name, icon: emoji, in: viewContext)
+                            ReminderSyncService.shared.scheduleSync(requestPermission: true)
                             HapticFeedback.light()
                             dismiss()
                         } catch { saveError = error.localizedDescription }

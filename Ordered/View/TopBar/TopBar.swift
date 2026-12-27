@@ -375,7 +375,11 @@ struct QuickFinishTopBar: View {
                     try EventActionHandler.shared.quickFinish(libraryEvent, on: today)
                 case .oneTime(let occurrence):
                     HapticFeedback.soft()
-                    try PlanStore.finishOneTime(occurrence.objectID, in: viewContext)
+                    if occurrence.hasReminderLink {
+                        try ReminderSyncService.shared.setCompleted(occurrence, completed: true)
+                    } else {
+                        try PlanStore.finishOneTime(occurrence.objectID, in: viewContext)
+                    }
                     EventCompletionCelebrations.shared.celebrate(eventID: occurrence.objectID, completionID: occurrence.objectID)
                 }
                 finishingPlanItems.removeAll { celebrations.active[$0.item.id] == nil }
@@ -449,8 +453,17 @@ struct QuickFinishTopBar: View {
     }
 
     private func planColor(_ item: PlanItem) -> Color {
-        if case .event(let event) = item { return Color(hex: event.activeCategories.first?.color) }
-        return .color1
+        switch item {
+        case .event(let event):
+            return Color(hex: event.activeCategories.first?.color)
+        case .oneTime(let occurrence):
+            // Ordered-created reminders have a token. Imported reminders take precedence over category color.
+            if occurrence.reminderID != nil && occurrence.reminderToken == nil {
+                return .yellow
+            }
+            guard let category = occurrence.parent?.activeCategories.first else { return .color1 }
+            return Color(hex: category.color)
+        }
     }
 
     private func removePlannedEvent(_ event: PlanItem) {
@@ -458,6 +471,7 @@ struct QuickFinishTopBar: View {
         do {
             try withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
                 try PlanStore.remove(event.id, in: viewContext)
+                ReminderSyncService.shared.scheduleSync()
             }
         } catch {
             finishError = error.localizedDescription
