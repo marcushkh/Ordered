@@ -11,12 +11,13 @@ struct QuickFinishOrder: Codable, Identifiable {
     var morningPhoto: Data? = nil
 
     func arranged<T>(_ values: [T], ids: [String], identifier: (T) -> String) -> [T] {
+        guard values.count > 1, !ids.isEmpty else { return values }
         let ranks = Dictionary(ids.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
-        return values.enumerated().sorted {
-            let lhs = ranks[identifier($0.element)] ?? Int.max
-            let rhs = ranks[identifier($1.element)] ?? Int.max
-            return lhs == rhs ? $0.offset < $1.offset : lhs < rhs
-        }.map(\.element)
+        // Core Data URI generation is expensive inside a sort comparator.
+        let positions = values.map { ranks[identifier($0)] ?? Int.max }
+        return values.indices.sorted { lhs, rhs in
+            positions[lhs] == positions[rhs] ? lhs < rhs : positions[lhs] < positions[rhs]
+        }.map { values[$0] }
     }
 }
 

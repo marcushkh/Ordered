@@ -9,6 +9,10 @@ import SwiftUI
 
 struct SettingView: View{
     @ObservedObject var viewModel: ContentViewModel
+    var usesInsetCards = false
+
+    private var cardBackground: Color? { usesInsetCards ? Color.color5 : nil }
+
     private var currentAnimation: CompletionAnimationStyle {
         CompletionAnimationStyle.resolved(completionAnimation)
     }
@@ -49,6 +53,7 @@ struct SettingView: View{
                     .tint(.cPrimary)
                 }
             }
+            .listRowBackground(cardBackground)
             SwiftUI.Section {
                 Picker("First day of week", selection: Binding(
                     get: { (0...2).contains(firstWeekday) ? firstWeekday : 0 },
@@ -70,8 +75,11 @@ struct SettingView: View{
                 .pickerStyle(.menu)
                 .tint(.cPrimary)
             }
+            .listRowBackground(cardBackground)
             ReminderSettingsSection()
+                .listRowBackground(cardBackground)
         }
+        .scrollContentBackground(usesInsetCards ? .hidden : .automatic)
         .onAppear { completionAnimation = CompletionAnimationStyle.resolved(completionAnimation).rawValue }
         .onDisappear {
             EventCompletionCelebrations.shared.cancel(draftID: previewID)

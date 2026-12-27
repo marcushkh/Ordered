@@ -16,7 +16,9 @@ enum K{
     private static let baseScreenWidth: CGFloat = 375.0 // iPhone 11/12/13/14/15
     
     private static var scaleFactor: CGFloat {
-        UIScreen.main.bounds.width / baseScreenWidth
+        // A wide display holds two phone-sized panes. Keep controls at phone scale.
+        let width = UIScreen.main.bounds.width
+        return width >= 600 ? 1 : width / baseScreenWidth
     }
     
     static var horizontal_padding: CGFloat { 26.0 * scaleFactor }

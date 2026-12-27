@@ -9,12 +9,14 @@ import SwiftUI
 struct SettingTopBar: View {
     @ObservedObject var viewModel: ContentViewModel
 
+    var compact = false
+
     private var isChecking: Bool {
         !viewModel.hasLoadedSubscription || viewModel.isCheckingSubscription
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: compact ? 10 : 18) {
             HStack(spacing: 12) {
                 Image(systemName: "infinity")
                     .font(.system(size: 25, weight: .medium))
@@ -41,16 +43,18 @@ struct SettingTopBar: View {
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .background(.color1, in: RoundedRectangle(cornerRadius: 14))
             } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(viewModel.isSubscriptionActive ? "Every routine, covered." : "Make space for more.")
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(.color3)
-                    Text(viewModel.isSubscriptionActive
-                         ? "Unlimited events are yours. Thank you for supporting Ordered."
-                         : "Create unlimited events and keep all your routines in one place.")
-                        .font(.subheadline)
-                        .foregroundStyle(.cPrimary.opacity(0.75))
-                        .fixedSize(horizontal: false, vertical: true)
+                if !compact {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(viewModel.isSubscriptionActive ? "Every routine, covered." : "Make space for more.")
+                            .font(.title2.weight(.bold))
+                            .foregroundStyle(.color3)
+                        Text(viewModel.isSubscriptionActive
+                             ? "Unlimited events are yours. Thank you for supporting Ordered."
+                             : "Create unlimited events and keep all your routines in one place.")
+                            .font(.subheadline)
+                            .foregroundStyle(.cPrimary.opacity(0.75))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
 
                 if viewModel.isSubscriptionActive {
@@ -78,7 +82,7 @@ struct SettingTopBar: View {
                 }
             }
         }
-        .padding(20)
+        .padding(compact ? 12 : 20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.color5, in: RoundedRectangle(cornerRadius: 24))
         .overlay {
@@ -86,7 +90,7 @@ struct SettingTopBar: View {
                 .strokeBorder(.color2, lineWidth: 1)
                 .allowsHitTesting(false)
         }
-        .padding(.top, 12)
-        .padding(.bottom, 20)
+        .padding(.top, compact ? 4 : 12)
+        .padding(.bottom, compact ? 4 : 20)
     }
 }

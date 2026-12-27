@@ -37,6 +37,14 @@ struct QuickFinishOrderTests {
         let arranged = restored.orders[0].arranged(["email", "new-a", "new-b"],
             ids: ["removed", "meeting", "email"], identifier: { $0 })
         precondition(arranged == ["email", "new-a", "new-b"])
+        var lookups = 0
+        let reordered = allEvents.arranged(["new", "email", "meeting", "other"],
+                                           ids: ["meeting", "email", "meeting"]) {
+            lookups += 1
+            return $0
+        }
+        precondition(reordered == ["meeting", "email", "new", "other"])
+        precondition(lookups == 4)
         settings.selectedID = nil
         settings.save(to: defaults)
         precondition(QuickFinishOrderSettings.load(from: defaults).selected == nil)

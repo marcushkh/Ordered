@@ -171,3 +171,15 @@ remote state observed before that write is flushed.
 Settings → Event completion offers all animations for free. Red and blue are free. Purple, pink, orange and the final custom picker require Premium. Buying or restoring Premium leaves the animation unchanged. Check that a custom color survives switching to blue and relaunching. Cat uses the selected ink; snowman uses a brighter, more saturated shade on its hat and nose with solid black eyes/buttons. The selected color and the last custom color are saved separately on this device. Playback snapshots its style, color and a temporary random tilt so settings changes do not recolor, rotate or restart an active celebration. Cat angles vary from ±6–14° and snowman angles from ±2–20°. Angles exist only for that playback and are not stored in the database. Legacy `catStamp` (Finish cat) preferences migrate to `plainCatStamp` (regular cat) at launch.
 
 `CompletionStampSettingsTests.swift` checks the retired-selection migration against the production preference enum. Run `python3 Tests/run_completion_stamp_settings.py` to extract and test the production preference enum. Other animation selections remain unchanged.
+
+### Two-pane navigation
+
+Run from the Ordered project directory to check the four companion tabs and compact navigation.
+
+```sh
+d=$(mktemp -d)
+sed -n '/^enum TabBarItem/,$p' Ordered/View/BottomBar/TabBar.swift > "$d/Tabs.swift"
+swiftc "$d/Tabs.swift" Tests/PaneTabsTests.swift -o "$d/tabs" && "$d/tabs"
+```
+
+On iPhone Duo, finish onboarding and unfold in landscape. Check that Home stays on the left with no left bar. Select each of the four right tabs and verify the Home scroll position and selected order persist. Check that completing a Home event updates Previously Done alongside it. Rotate to portrait and verify one page with five bottom tabs. Fold and confirm one page with five tabs on the right. Choose Home and unfold in landscape again to restore the previous right tab.

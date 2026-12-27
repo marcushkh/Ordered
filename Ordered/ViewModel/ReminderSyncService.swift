@@ -252,7 +252,7 @@ final class ReminderSyncService: ObservableObject {
             // No suspension between examining local intents and reconciliation.
             let failures = try pushPending(into: &reminders)
             try reconcile(reminders.map(ReminderSnapshot.init))
-            lastSync = .now
+            if failures.isEmpty { lastSync = .now }
             errorMessage = failures.isEmpty ? nil : "Some reminder changes are saved for retry. " + failures.joined(separator: " ")
         } catch {
             errorMessage = "Reminders sync needs attention. Your changes are saved for retry. \(error.localizedDescription)"
@@ -377,7 +377,6 @@ struct ReminderSettingsSection: View {
             .disabled(sync.isSyncing)
             if sync.isSyncing { ProgressView("Syncing reminders…") }
             if let last = sync.lastSync { Text("Last synced \(last.formatted(date: .omitted, time: .shortened))").font(.caption).foregroundStyle(.secondary) }
-            if let error = sync.errorMessage { Text(error).font(.caption).foregroundStyle(.red) }
             if !sync.authorized { Link("Open Settings", destination: URL(string: "app-settings:")!) }
         } header: { Text("Apple Reminders") }
         .sheet(isPresented: $showLinker) { ReminderLinkSheet() }

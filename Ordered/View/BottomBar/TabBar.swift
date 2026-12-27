@@ -9,8 +9,32 @@ import SwiftUI
 
 struct TabBar: View {
     @ObservedObject var viewModel: ContentViewModel
+    var layout: OrderedTabLayout = .bottom
+    private var isSideBar: Bool { layout != .bottom }
+
+    static func sideBarSize(for layout: OrderedTabLayout) -> CGSize {
+        let count = CGFloat(layout.items.count)
+        // Include the capsule padding and the outside margins.
+        return CGSize(width: 44 + 8 + 10, height: count * 44 + (count - 1) * 6 + 8 + 12)
+    }
+
+    private var selectedTab: TabBarItem {
+        layout == .dual ? viewModel.tabs.right : viewModel.currentTab
+    }
     
     var body: some View {
+        if !isSideBar {
+            styledBar
+                .padding(.horizontal, K.horizontal_padding)
+                .ignoresSafeArea()
+        } else {
+            styledBar
+                .padding(.horizontal, 5)
+                .padding(.bottom, 12)
+        }
+    }
+
+    private var styledBar: some View {
         Group {
             if #available(iOS 26.0, *) {
                 tabItems
@@ -25,21 +49,22 @@ struct TabBar: View {
                     .background(Color.color1.opacity(0.9), in: Capsule())
             }
         }
-        .padding(.horizontal, K.horizontal_padding)
-        .ignoresSafeArea()
     }
 
     private var tabItems: some View {
-        HStack(spacing: 0) {
-            ForEach([TabBarItem.quick, TabBarItem.view, TabBarItem.library, TabBarItem.statistic, TabBarItem.setting]) { item in
-                let tabBarIcon = Image(systemName: viewModel.currentTab == item ? item.selectedIcon : item.icon)
+        let stack = !isSideBar
+            ? AnyLayout(HStackLayout(spacing: 0))
+            : AnyLayout(VStackLayout(spacing: 6))
+        return stack {
+            ForEach(layout.items) { item in
+                let tabBarIcon = Image(systemName: selectedTab == item ? item.selectedIcon : item.icon)
                     .resizable()
                     .scaledToFit()
                     .frame(width: K.small_size, height: K.small_size)
-                    .symbolEffect(.bounce, value: viewModel.currentTab == item)
+                    .symbolEffect(.bounce, value: selectedTab == item)
 
                 Button {
-                    guard viewModel.currentTab != item else { return }
+                    guard selectedTab != item else { return }
                     HapticFeedback.light()
                     viewModel.currentTab = item
                     viewModel.tutorial.openedTab(item.rawValue)
@@ -47,18 +72,19 @@ struct TabBar: View {
                     VStack(spacing: 4) {
                         tabBarIcon
                     }
-                    .foregroundStyle(viewModel.currentTab == item ? Color.color3 : Color.primary)
+                    .foregroundStyle(selectedTab == item ? Color.color3 : Color.primary)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, !isSideBar ? 4 : 0)
                 }
                 .showCase(.completedTab, enabled: item == .view)
                 .showCase(.libraryTab, enabled: item == .library)
                 .showCase(.statisticsTab, enabled: item == .statistic)
-                .accessibilityLabel(item.label)
-                .accessibilityAddTraits(viewModel.currentTab == item ? .isSelected : [])
+                .accessibilityLabel(layout == .dual ? "Right pane, \(item.label)" : item.label)
+                .accessibilityAddTraits(selectedTab == item ? .isSelected : [])
                 .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
+                .frame(width: !isSideBar ? nil : 44)
+                .frame(maxWidth: !isSideBar ? .infinity : nil)
             }
         }
         .padding(4)
@@ -74,6 +100,9 @@ enum TabBarItem: String, CaseIterable, Identifiable {
     case statistic
     case setting
     
+    static let rightTabs: [Self] = [.view, .library, .statistic, .setting]
+    static let bottomTabs: [Self] = [.quick] + rightTabs
+
     var id: String { self.rawValue }
     
     var icon: String {
@@ -120,5 +149,28 @@ enum TabBarItem: String, CaseIterable, Identifiable {
         case .setting:
             return "Setting"
         }
+    }
+}
+
+struct PaneTabs {
+    // Choosing Home on a compact screen preserves the last companion tab.
+    private(set) var right: TabBarItem = .view
+    var current: TabBarItem = .quick {
+        didSet {
+            if current != .quick { right = current }
+        }
+    }
+}
+
+enum OrderedTabLayout {
+    case bottom, singleSide, dual
+
+    var items: [TabBarItem] {
+        self == .dual ? TabBarItem.rightTabs : TabBarItem.bottomTabs
+    }
+
+    static func resolve(width: Double, height: Double, regularWidth: Bool, verticalBar: Bool) -> Self {
+        if regularWidth && width >= 600 && width > height { return .dual }
+        return verticalBar ? .singleSide : .bottom
     }
 }

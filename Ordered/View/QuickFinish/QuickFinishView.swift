@@ -32,6 +32,7 @@ struct QuickFinishView: View {
         predicate: NSPredicate(format: "isOneTime == true AND aEndTime == nil AND planOrder >= 0")
     ) private var oneTimePlanEvents: FetchedResults<Event_Cal>
 
+    @State private var isHomeVisible = false
     @StateObject private var completionStore = CompletionSnapshotStore()
     @ObservedObject private var celebrations = EventCompletionCelebrations.shared
     @State private var dayKey = MyCalendar.getToday().getYYMMDD()
@@ -54,19 +55,26 @@ struct QuickFinishView: View {
     }
 
     var body: some View {
-        let visibleGroups = makeEventGroups(from: visibleEvents)
+        // Keep the full groups for previews, then filter without re-sorting for every tile.
+        let allGroups = makeEventGroups(from: Array(events), includingHiddenCategories: true)
+        let hiddenIDs = hiddenCategoryIDs
+        let visibleGroups = allGroups.compactMap { group -> QuickFinishEventGroup? in
+            if !isMorning && hiddenIDs.contains(group.id) { return nil }
+            return group.filteringEvents { !isHiddenToday($0) }
+        }
         let finishedIDs = finishedGroupIDs(in: visibleGroups)
-        let groups = (isMorning || viewModel.quickFinishSearchText.isEmpty) ? visibleGroups : eventGroups
+        let query = viewModel.quickFinishSearchText
+        let groups = (isMorning || query.isEmpty) ? visibleGroups : visibleGroups.compactMap { group in
+            group.filteringEvents { ($0.name ?? "").localizedCaseInsensitiveContains(query) }
+        }
+        let tutorialTarget = groups.first?.events.first?.objectID
         let heldIDs = Set(visibleGroups.filter { group in
             group.events.contains { celebrations.holdsCategoryOpen(eventID: $0.objectID) }
         }.map(\.id))
         // Publish the capsule and collapse the category in the same layout update.
         let settledFinishedIDs = finishedIDs.subtracting(heldIDs)
-        let finishedGroups = groups.filter { settledFinishedIDs.contains($0.id) }
-        let hiddenIDs = hiddenCategoryIDs
-        let pillGroups = makeEventGroups(from: Array(events), includingHiddenCategories: true).filter { group in
-            hiddenIDs.contains(group.id) || finishedGroups.contains { $0.id == group.id }
-        }
+        let pillIDs = hiddenIDs.union(settledFinishedIDs.intersection(groups.map(\.id)))
+        let pillGroups = allGroups.filter { pillIDs.contains($0.id) }
 
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
@@ -99,7 +107,7 @@ struct QuickFinishView: View {
                     if isMorning {
                         expandedOrUnfinishedGroup(group, isFinished: finishedIDs.contains(group.id), isCollapsed: false)
                     } else {
-                        eventGroup(group, isFinished: finishedIDs.contains(group.id))
+                        eventGroup(group, isFinished: finishedIDs.contains(group.id), isCelebrating: heldIDs.contains(group.id), tutorialTarget: tutorialTarget)
                     }
                 }
 
@@ -143,6 +151,7 @@ struct QuickFinishView: View {
             including: shouldTrackPlanCollapse ? .all : .subviews
         )
         .onAppear {
+            isHomeVisible = true
             // Restore saved completion state without animating categories closed.
             var transaction = Transaction(animation: nil)
             transaction.disablesAnimations = true
@@ -150,9 +159,12 @@ struct QuickFinishView: View {
                 refreshCompletionCounts()
             }
         }
-        .onDisappear { completionStore.deactivate() }
+        .onDisappear {
+            isHomeVisible = false
+            completionStore.deactivate()
+        }
         .onChange(of: dayPlannerVM.currentDate) { _, _ in
-            if viewModel.currentTab == .quick { refreshCompletionCounts() }
+            if isHomeVisible { refreshCompletionCounts() }
         }
         .onChange(of: completionStore.errorMessage) { _, error in
             if let error { finishError = error }
@@ -177,7 +189,7 @@ struct QuickFinishView: View {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 14) {
                         ForEach(group.events) { event in
-                            eventTile(event, color: group.color, showsHideControls: false, showsHiddenState: true)
+                            eventTile(event, color: group.color, tutorialTarget: tutorialTarget, showsHideControls: false, showsHiddenState: true)
                         }
                     }
                     .padding()
@@ -221,8 +233,8 @@ struct QuickFinishView: View {
         }
         .onChange(of: viewModel.refresh) { _, _ in }
         .onChange(of: finishedIDs, initial: true) { _, finishedIDs in
-            if completionStore.isLoaded && viewModel.currentTab == .quick {
-                clearUnfinishedExpansionOverrides(finishedIDs: finishedIDs)
+            if completionStore.isLoaded && isHomeVisible {
+                clearUnfinishedExpansionOverrides(finishedIDs: finishedIDs, visibleIDs: Set(visibleGroups.map(\.id)))
             }
         }
         .onChange(of: viewModel.quickFinishOrders.selectedID) { _, _ in
@@ -266,34 +278,10 @@ struct QuickFinishView: View {
             .contains(event.objectID.uriRepresentation().absoluteString) == true
     }
 
-    private var filteredEvents: [Event] {
-        guard !viewModel.quickFinishSearchText.isEmpty else {
-            return visibleEvents
-        }
-
-        return visibleEvents.filter {
-            ($0.name ?? "").localizedCaseInsensitiveContains(viewModel.quickFinishSearchText)
-        }
-    }
-
-    private var eventGroups: [QuickFinishEventGroup] {
-        makeEventGroups(from: filteredEvents)
-    }
-
-    private var finishedGroupIDs: Set<String> {
-        finishedGroupIDs(in: makeEventGroups(from: visibleEvents))
-    }
-
     private func finishedGroupIDs(in groups: [QuickFinishEventGroup]) -> Set<String> {
         // Search only changes the displayed tiles, never category completion.
         Set(groups.filter { group in
             !group.events.isEmpty && group.events.allSatisfy { finishedCount(for: $0) > 0 }
-        }.map(\.id))
-    }
-
-    private var completionHeldGroupIDs: Set<String> {
-        Set(makeEventGroups(from: visibleEvents).filter { group in
-            group.events.contains { celebrations.holdsCategoryOpen(eventID: $0.objectID) }
         }.map(\.id))
     }
 
@@ -342,34 +330,34 @@ struct QuickFinishView: View {
                             identifier: { $0.objectID.uriRepresentation().absoluteString }))
                 }
         }
+        if includingHiddenCategories || isMorning { return groups }
         let hiddenIDs = hiddenCategoryIDs
-        return (includingHiddenCategories || isMorning) ? groups : groups.filter { !hiddenIDs.contains($0.id) }
-    }
-
-    private var finishedEventCount: Int {
-        filteredEvents.filter { finishedCount(for: $0) > 0 }.count
+        return groups.filter { !hiddenIDs.contains($0.id) }
     }
 
     @ViewBuilder
-    private func eventGroup(_ group: QuickFinishEventGroup, isFinished: Bool) -> some View {
+    private func eventGroup(_ group: QuickFinishEventGroup, isFinished: Bool,
+                            isCelebrating: Bool, tutorialTarget: NSManagedObjectID?) -> some View {
         if let savedState = categoryDisplayStates.first(where: { $0.groupID == group.id }) {
             ObservedCategoryDisplayState(
                 state: savedState,
                 isFinished: isFinished,
                 day: dayKey
             ) { isCollapsed in
-                eventGroupContent(group, isFinished: isFinished, isCollapsed: viewModel.tutorial.step == .finishEvent ? false : isCollapsed)
+                eventGroupContent(group, isFinished: isFinished, isCelebrating: isCelebrating, tutorialTarget: tutorialTarget,
+                                  isCollapsed: viewModel.tutorial.step == .finishEvent ? false : isCollapsed)
             }
         } else {
-            eventGroupContent(group, isFinished: isFinished, isCollapsed: viewModel.tutorial.step == .finishEvent ? false : isFinished)
+            eventGroupContent(group, isFinished: isFinished, isCelebrating: isCelebrating, tutorialTarget: tutorialTarget,
+                                  isCollapsed: viewModel.tutorial.step == .finishEvent ? false : isFinished)
         }
     }
 
     @ViewBuilder
-    private func eventGroupContent(_ group: QuickFinishEventGroup, isFinished: Bool, isCollapsed: Bool) -> some View {
-        let isCelebrating = completionHeldGroupIDs.contains(group.id)
+    private func eventGroupContent(_ group: QuickFinishEventGroup, isFinished: Bool, isCelebrating: Bool,
+                                   tutorialTarget: NSManagedObjectID?, isCollapsed: Bool) -> some View {
         if !isFinished || !isCollapsed || isCelebrating {
-            expandedOrUnfinishedGroup(group, isFinished: isFinished, isCollapsed: isCollapsed && !isCelebrating)
+            expandedOrUnfinishedGroup(group, isFinished: isFinished, isCollapsed: isCollapsed && !isCelebrating, tutorialTarget: tutorialTarget)
         }
     }
 
@@ -433,7 +421,8 @@ struct QuickFinishView: View {
         .accessibilityHint("Show all category events, including hidden events")
     }
 
-    private func expandedOrUnfinishedGroup(_ group: QuickFinishEventGroup, isFinished: Bool, isCollapsed: Bool) -> some View {
+    private func expandedOrUnfinishedGroup(_ group: QuickFinishEventGroup, isFinished: Bool, isCollapsed: Bool,
+                                           tutorialTarget: NSManagedObjectID? = nil) -> some View {
         VStack(spacing: 14) {
             HStack(spacing: 10) {
                 HStack(spacing: 10) {
@@ -493,7 +482,7 @@ struct QuickFinishView: View {
             if !isCollapsed {
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(group.events) { event in
-                        eventTile(event, color: group.color)
+                        eventTile(event, color: group.color, tutorialTarget: tutorialTarget)
                     }
                 }
             }
@@ -523,10 +512,11 @@ struct QuickFinishView: View {
     }
 
     private func expandCategoriesForSelectedOrder(includingFinished: Bool = true) {
-        let finishedIDs = finishedGroupIDs
+        let visibleGroups = makeEventGroups(from: visibleEvents)
+        let finishedIDs = finishedGroupIDs(in: visibleGroups)
         let day = dayKey
         // Include every visible category in the order, even when search hides its tiles.
-        let groupsToExpand = makeEventGroups(from: visibleEvents).filter { group in
+        let groupsToExpand = visibleGroups.filter { group in
             if includingFinished { return true }
             return !finishedIDs.contains(group.id)
                 && categoryDisplayStates.contains { $0.groupID == group.id && $0.isMinimized }
@@ -557,9 +547,8 @@ struct QuickFinishView: View {
         }
     }
 
-    private func clearUnfinishedExpansionOverrides(finishedIDs: Set<String>) {
+    private func clearUnfinishedExpansionOverrides(finishedIDs: Set<String>, visibleIDs: Set<String>) {
         // Hidden groups keep their preferences; search does not affect completion.
-        let visibleIDs = Set(makeEventGroups(from: visibleEvents).map(\.id))
         let states = categoryDisplayStates.filter {
             guard let id = $0.groupID else { return false }
             return visibleIDs.contains(id) && !finishedIDs.contains(id) && $0.expandedFinishedDay != nil
@@ -577,11 +566,12 @@ struct QuickFinishView: View {
         }
     }
 
-    private func eventTile(_ event: Event, color: Color, showsHideControls: Bool = true, showsHiddenState: Bool = false) -> some View {
+    private func eventTile(_ event: Event, color: Color, tutorialTarget: NSManagedObjectID?,
+                           showsHideControls: Bool = true, showsHiddenState: Bool = false) -> some View {
         let count = finishedCount(for: event)
 
         return QuickFinishCard(event: event, color: color, finishedCount: count)
-            .showCase(.finishEvent, enabled: event.objectID == eventGroups.first?.events.first?.objectID)
+            .showCase(.finishEvent, enabled: event.objectID == tutorialTarget)
             .contentShape(RoundedRectangle(cornerRadius: 20))
             .gesture(
                 LongPressGesture(minimumDuration: 0.45)
@@ -794,6 +784,12 @@ private struct QuickFinishEventGroup: Identifiable {
     let name: String
     let color: Color
     let events: [Event]
+
+    func filteringEvents(_ include: (Event) -> Bool) -> Self? {
+        let matches = events.filter(include)
+        guard !matches.isEmpty else { return nil }
+        return Self(id: id, icon: icon, name: name, color: color, events: matches)
+    }
 }
 
 private struct QuickFinishItemDraft: Identifiable, Equatable {

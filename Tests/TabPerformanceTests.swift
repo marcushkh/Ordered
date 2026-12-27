@@ -23,6 +23,17 @@ struct TabPerformanceTests {
     }
 
     static func main() throws {
+        let clocks = (0..<24).map { String(format: "%02d:00:00", $0) }
+        for hour in 0..<24 {
+            let ordered = Date.dayOrdered(clocks, startingAt: hour, time: { $0 },
+                                          id: { _ in fatalError("No ties") })
+            precondition(ordered == Array(clocks[hour...]) + Array(clocks[..<hour]))
+        }
+        let tied = ["00:00:00b", "00:00:00a", "03:59:59c", "04:00:00e", "04:00:00d", "23:59:59f"]
+        let rotated = Date.dayOrdered(tied, startingAt: 4, time: { String($0.prefix(8)) }, id: { $0 })
+        precondition(rotated.map { $0.last! } == Array("defabc"))
+        precondition(Date.dayOrdered([String](), startingAt: 4, time: { $0 }, id: { $0 }).isEmpty)
+
         let model = NSManagedObjectModel(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))!
         let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
         try coordinator.addPersistentStore(ofType: NSInMemoryStoreType, configurationName: nil, at: nil)

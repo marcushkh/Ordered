@@ -64,16 +64,7 @@ struct CompletedEventsView: View {
                 ScrollViewReader { proxy in
                 List {
                     ForEach(orderedCompletions) { completion in
-                        CompletedEventRow(completion: completion, circleColor: Color(hex: colors.hex(for: completion)), isTutorialTarget: completion.objectID.uriRepresentation().absoluteString == viewModel.tutorial.completionID) {
-                            delete(completion)
-                        }
-                        .id(completion.objectID.uriRepresentation().absoluteString)
-                        .listRowBackground(Color.color5)
-                        .swipeActions(edge: .trailing) {
-                            Button(completion.hasReminderLink ? "Uncheck" : "Delete", systemImage: completion.hasReminderLink ? "arrow.uturn.backward" : "trash", role: .destructive) {
-                                delete(completion)
-                            }
-                        }
+                        completionRow(completion, colors: colors)
                     }
                 }
                 .listStyle(.insetGrouped)
@@ -124,20 +115,32 @@ struct CompletedEventsView: View {
         }
     }
 
+    private func completionRow(_ completion: Event_Cal, colors: CompletionCategoryColors) -> some View {
+        let identifier = completion.objectID.uriRepresentation().absoluteString
+        let linked = completion.hasReminderLink
+        return CompletedEventRow(completion: completion, circleColor: Color(hex: colors.hex(for: completion)),
+                                 isTutorialTarget: identifier == viewModel.tutorial.completionID) {
+            delete(completion)
+        }
+        .id(identifier)
+        .listRowBackground(Color.color5)
+        .swipeActions(edge: .trailing) {
+            Button(role: .destructive) {
+                delete(completion)
+            } label: {
+                Label(linked ? "Uncheck" : "Delete", systemImage: linked ? "arrow.uturn.backward" : "trash")
+            }
+        }
+    }
+
     private static func predicate(for date: Date) -> NSPredicate {
         NSPredicate(format: "cal.date == %@ AND aEndTime != nil AND (parent != nil OR isOneTime == true)", date.getYYMMDD())
     }
 
     private var orderedCompletions: [Event_Cal] {
-        // Clock times after midnight belong after evening times when the day starts later.
-        completions.sorted { lhs, rhs in
-            let left = lhs.aEndTime ?? ""
-            let right = rhs.aEndTime ?? ""
-            if left == right {
-                return lhs.objectID.uriRepresentation().absoluteString < rhs.objectID.uriRepresentation().absoluteString
-            }
-            return Date.greaterHHMM(right, left)
-        }
+        Date.dayOrdered(Array(completions), startingAt: dayStartTime,
+                        time: { $0.aEndTime ?? "" },
+                        id: { $0.objectID.uriRepresentation().absoluteString })
     }
 
     private var isViewingToday: Bool {

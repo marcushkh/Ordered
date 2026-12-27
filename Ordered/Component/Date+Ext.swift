@@ -71,24 +71,25 @@ extension Date {
         return dateFormatter.date(from: dateString) ?? Date()
     }
     
-    static func greaterHHMM(_ str1: String, _ str2: String) -> Bool{
-        let calendar = Calendar.current
-        let dayStartTime = MyCalendar.dayStartHour
-        
-        var date1 = getDateFromHHMM(str1, currentDate: MyCalendar.getToday())
-        var date2 = getDateFromHHMM(str2, currentDate: MyCalendar.getToday())
-        
-        if calendar.component(.hour, from: date1) < dayStartTime {
-            date1 = calendar.date(byAdding: .day, value: 1, to: date1) ?? date1
+    /// Core Data supplies ascending HH:mm:ss values. Rotate at the user's day
+    /// boundary and resolve identical timestamps deterministically for sharing.
+    static func dayOrdered<T>(_ entries: [T], startingAt hour: Int,
+                              time: (T) -> String, id: (T) -> String) -> [T] {
+        let boundary = String(format: "%02d:00:00", min(23, max(0, hour)))
+        var sorted = entries
+        var split = 0
+        var start = 0
+        while start < sorted.count {
+            let clock = time(sorted[start])
+            var end = start + 1
+            while end < sorted.count && time(sorted[end]) == clock { end += 1 }
+            if end - start > 1 {
+                sorted[start..<end].sort { id($0) < id($1) }
+            }
+            if clock < boundary { split = end }
+            start = end
         }
-        if calendar.component(.hour, from: date2) < dayStartTime {
-            date2 = calendar.date(byAdding: .day, value: 1, to: date2) ?? date2
-        }
-        
-        if date1 > date2 {
-            return true
-        } else {
-            return false
-        }
+        guard split > 0 && split < sorted.count else { return sorted }
+        return Array(sorted[split...] + sorted[..<split])
     }
 }

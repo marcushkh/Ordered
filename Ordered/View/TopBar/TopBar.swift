@@ -8,16 +8,18 @@ struct TopBar: View {
     @ObservedObject var dayPlannerVM: DayPlannerViewModel
     @ObservedObject var statViewModel: StatViewModel
 
+    var paneTab: TabBarItem? = nil
+
     var body: some View {
         VStack{
             Group {
-                switch viewModel.currentTab {
+                switch paneTab ?? viewModel.currentTab {
                 case .quick:
                     QuickFinishTopBar(viewModel: viewModel, dayPlannerVM: dayPlannerVM)
                 case .statistic:
                     StatTopBar(viewModel: statViewModel, dayPlannerVM: dayPlannerVM)
                 case .setting:
-                    SettingTopBar(viewModel: viewModel)
+                    SettingTopBar(viewModel: viewModel, compact: paneTab != nil)
                 case .library:
                     LibraryTopBar(viewModel: viewModel)
 
@@ -25,12 +27,6 @@ struct TopBar: View {
                     CompletedEventsTopBar(selectedDate: $viewModel.viewedDate, viewModel: viewModel)
                 }
             }
-        }
-        .padding(.horizontal, K.horizontal_padding)
-        .background {
-            UnevenRoundedRectangle(bottomLeadingRadius: 30, bottomTrailingRadius: 30)
-                .fill(.color1)
-                .ignoresSafeArea(edges: .top)
         }
     }
 }

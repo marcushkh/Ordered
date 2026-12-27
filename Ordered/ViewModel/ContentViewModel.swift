@@ -82,7 +82,6 @@ class ContentViewModel: ObservableObject{
         quickFinishOrders.selectedID = id
         morningDismissedDay = MyCalendar.getToday().getYYMMDD()
         showMorning = false
-        currentTab = .quick
     }
 
     @Published var refresh = false
@@ -105,7 +104,11 @@ class ContentViewModel: ObservableObject{
         try event.removeFromPlan()
     }
 
-    @Published var currentTab: TabBarItem = TabBarItem.quick
+    @Published var tabs = PaneTabs()
+    var currentTab: TabBarItem {
+        get { tabs.current }
+        set { tabs.current = newValue }
+    }
     @Published var showQuickFinishSearch = false
     @Published var showQuickFinishEditor = false
     @Published var showEventHideControls = false
