@@ -58,6 +58,29 @@ struct ReminderSyncTests {
         precondition(first.is_finish && !second.is_finish)
         precondition(first.parent == reading && first.planOrder == -1)
         precondition(first.cal?.date == MyCalendar.day(containing: today, startingAt: MyCalendar.dayStartHour).getYYMMDD())
+        let books = Category(context: context)
+        books.name = "Books"
+        books.isActive = true
+        books.color = "AB1234"
+        reading.category = books
+        let colors = CompletionCategoryColors(events: events, categories: [books])
+        precondition(colors.hex(for: first) == books.color)
+        let imported = Event_Cal(context: context)
+        imported.isOneTime = true
+        imported.reminderID = "external"
+        imported.name = "  READING "
+        precondition(colors.hex(for: imported) == books.color)
+        imported.name = "books"
+        precondition(colors.hex(for: imported) == books.color && imported.parent == nil)
+        imported.name = "Unmatched"
+        precondition(colors.hex(for: imported) == nil)
+        imported.name = "Books"
+        imported.reminderID = nil
+        imported.reminderDueDate = today
+        precondition(colors.hex(for: imported) == books.color)
+        imported.reminderDueDate = nil
+        precondition(colors.hex(for: imported) == nil)
+        context.delete(imported)
         // Applying the same remote completion twice never creates history twice.
         try ReminderSyncService.applyCompletion(first, completed: true, date: today, in: context)
         let request: NSFetchRequest<Event_Cal> = Event_Cal.fetchRequest()

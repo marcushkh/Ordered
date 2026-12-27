@@ -19,6 +19,11 @@ struct CompletedEventsView: View {
         animation: .default
     ) private var completions: FetchedResults<Event_Cal>
 
+    @FetchRequest(sortDescriptors: [], predicate: NSPredicate(format: "isActive == YES"))
+    private var activeEvents: FetchedResults<Event>
+    @FetchRequest(sortDescriptors: [], predicate: NSPredicate(format: "isActive == YES"))
+    private var activeCategories: FetchedResults<Category>
+
     // Also update while the app stays open across the configured day boundary.
     private let clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
@@ -55,10 +60,11 @@ struct CompletedEventsView: View {
                 .frame(maxHeight: .infinity)
                 .padding(.bottom, 80)
             } else {
+                let colors = CompletionCategoryColors(events: activeEvents, categories: activeCategories)
                 ScrollViewReader { proxy in
                 List {
                     ForEach(orderedCompletions) { completion in
-                        CompletedEventRow(completion: completion, isTutorialTarget: completion.objectID.uriRepresentation().absoluteString == viewModel.tutorial.completionID) {
+                        CompletedEventRow(completion: completion, circleColor: Color(hex: colors.hex(for: completion)), isTutorialTarget: completion.objectID.uriRepresentation().absoluteString == viewModel.tutorial.completionID) {
                             delete(completion)
                         }
                         .id(completion.objectID.uriRepresentation().absoluteString)
@@ -140,11 +146,12 @@ struct CompletedEventsView: View {
 
     @MainActor
     private func shareDay() {
+        let colors = CompletionCategoryColors(events: activeEvents, categories: activeCategories)
         let entries = orderedCompletions.map { completion in
             CompletedEventsShareEntry(
                 name: completion.displayName,
                 icon: completion.displayIcon,
-                color: completion.categoryCircleColor,
+                color: Color(hex: colors.hex(for: completion)),
                 time: completion.aEndTime.map { Date.getDateFromHHMM($0).formatted(.dateTime.hour().minute()) },
                 detail: completion.detail
             )
@@ -204,12 +211,14 @@ struct CompletedEventsView: View {
 
 private struct CompletedEventRow: View {
     @ObservedObject var completion: Event_Cal
+    let circleColor: Color
     var isTutorialTarget = false
     let delete: () -> Void
     @State private var retainedIcon: String
 
-    init(completion: Event_Cal, isTutorialTarget: Bool = false, delete: @escaping () -> Void) {
+    init(completion: Event_Cal, circleColor: Color, isTutorialTarget: Bool = false, delete: @escaping () -> Void) {
         self.completion = completion
+        self.circleColor = circleColor
         self.isTutorialTarget = isTutorialTarget
         self.delete = delete
         _retainedIcon = State(initialValue: completion.displayIcon)
@@ -219,7 +228,7 @@ private struct CompletedEventRow: View {
         HStack(spacing: 12) {
             EventCompletionIcon(icon: retainedIcon, eventID: completion.objectID, fontSize: 22)
                 .frame(width: 44, height: 44)
-                .background(completion.categoryCircleColor, in: Circle())
+                .background(circleColor, in: Circle())
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(completion.displayName)
@@ -261,13 +270,6 @@ private struct CompletedEventsShareEntry {
     let color: Color
     let time: String?
     let detail: String?
-}
-
-private extension Event_Cal {
-    var categoryCircleColor: Color {
-        let categoryColor = isOneTime ? nil : parent?.activeCategories.first?.color
-        return Color(hex: categoryColor)
-    }
 }
 
 private struct CompletedEventsShareImage: Identifiable {

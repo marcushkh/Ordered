@@ -20,6 +20,36 @@ enum ReminderRules {
     }
 }
 
+/// Resolve display colors without linking a reminder to a different event or changing its statistics.
+struct CompletionCategoryColors {
+    private let byName: [String: String]
+
+    init<Events: Sequence, Categories: Sequence>(events: Events, categories: Categories)
+        where Events.Element == Event, Categories.Element == Category {
+        var colors: [String: String] = [:]
+        let categoryGroups = Dictionary(grouping: categories) { ReminderRules.normalized($0.name ?? "") }
+        for (name, matches) in categoryGroups where !name.isEmpty && matches.count == 1 {
+            colors[name] = matches.first?.color
+        }
+        let eventGroups = Dictionary(grouping: events) { ReminderRules.normalized($0.name ?? "") }
+        for (name, matches) in eventGroups where !name.isEmpty && matches.count == 1 {
+            if let category = matches.first?.category, category.isActive, let color = category.color {
+                colors[name] = color
+            }
+        }
+        byName = colors
+    }
+
+    func hex(for completion: Event_Cal) -> String? {
+        if let category = completion.parent?.category, category.isActive, let color = category.color {
+            return color
+        }
+        // Recurring reminders retain their due date after the link moves to the next occurrence.
+        guard completion.hasReminderLink || completion.reminderDueDate != nil else { return nil }
+        return byName[ReminderRules.normalized(completion.name ?? "")]
+    }
+}
+
 struct ReminderSnapshot {
     let id: String
     let title: String
